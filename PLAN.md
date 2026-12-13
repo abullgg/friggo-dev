@@ -133,6 +133,8 @@ Provide a versioned JSON API under `/api/v1`.
 - GET `/me/donations`
 - GET `/me/impact`
 
+For the MVP, recipient history includes current and completed claims. Donations cancelled by the donor while claimed also remain visible to that recipient without private pickup details. Releasing a claim clears the recipient link, so previously released claims are excluded. The MVP keeps no separate claim history.
+
 Donation discovery supports pagination and filtering by city, area and food category.
 
 A claim must use a single conditional atomic database update requiring the listing to be available and unexpired.

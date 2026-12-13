@@ -3,6 +3,7 @@ import { setServers } from 'node:dns';
 import express from 'express';
 import mongoose from 'mongoose';
 import auth from './auth.js';
+import donations from './donations.js';
 import User from './models/User.js';
 
 const port = process.env.PORT || 3000;
@@ -19,6 +20,7 @@ if (!mongoUri) {
 
 const app = express();
 app.use('/api/v1/auth', auth);
+app.use('/api/v1', donations);
 
 app.get('/health', (_request, response) => {
   const connected = mongoose.connection.readyState === 1;
