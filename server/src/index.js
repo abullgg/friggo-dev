@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { setServers } from 'node:dns';
 import express from 'express';
 import mongoose from 'mongoose';
+import auth from './auth.js';
+import User from './models/User.js';
 
 const port = process.env.PORT || 3000;
 const mongoUri = process.env.MONGODB_URI;
@@ -16,6 +18,7 @@ if (!mongoUri) {
 }
 
 const app = express();
+app.use('/api/v1/auth', auth);
 
 app.get('/health', (_request, response) => {
   const connected = mongoose.connection.readyState === 1;
@@ -27,6 +30,7 @@ app.get('/health', (_request, response) => {
 
 try {
   await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+  await User.init();
   console.log('Connected to MongoDB');
   app.listen(port, () => console.log(`Server listening on port ${port}`));
 } catch (error) {
