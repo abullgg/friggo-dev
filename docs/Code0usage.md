@@ -116,3 +116,140 @@ Manual testing confirmed that the core authentication workflows remained functio
 - Concurrent password hashing restrictions were verified through Codex-reported programmatic tests, not independent manual testing.
 - Rate limiting activation was manually confirmed, but the exact request threshold and Retry-After header were not independently documented.
 - Comprehensive application testing remains scheduled for Phase 5.
+
+## Activity 3 — Business Logic and API Review
+
+**Development phase:** Phase 3 — Donation and Claim APIs
+
+**Agent used:** PR Reviewer
+
+### Objective
+
+Review the donation lifecycle, concurrent claiming, authorisation, privacy enforcement and integration test coverage.
+
+### How Code0 helped
+
+Code0 reviewed the Phase 3 implementation and identified:
+
+- A limitation in recipient history following claim release.
+- Missing integration tests for concurrent edits and lifecycle transitions.
+
+It also reviewed the atomic claiming mechanism, ownership checks, expiry enforcement and private-field protection.
+
+No critical issues were identified during the source-code review.
+
+### Corrective Actions
+
+- Clarified recipient history requirements in `PLAN.md`.
+- Added deterministic concurrency tests.
+- Strengthened contact identity and privacy verification.
+- Added expired donation editing tests.
+- Updated Phase 3 documentation with verification results and known limitations.
+
+### Verification Results
+
+Codex reported successful execution of the complete integration suite against MongoDB Atlas.
+
+| Test Scenario | Reported Result |
+|---|---|
+| Edit vs claim | Stale edit rejected; database preserved |
+| Edit vs cancellation | Stale edit rejected; database preserved |
+| Edit vs claim and release | Stale edit rejected despite restored availability |
+| Concurrent edit vs edit | One 200, one 409; winning edit preserved |
+| Contact privacy | Correct contact identity and access restrictions verified |
+| Expired donation editing | 409 Conflict; database unchanged |
+
+### Independent Verification
+
+Reviewed the `server/scripts/verify-phase-3.js` integration test implementation to assess test quality, coverage and reliability.
+
+The source-code review confirmed that the tests:
+
+- Deterministically simulate concurrent operations and race conditions.
+- Validate expected HTTP response codes.
+- Capture and compare MongoDB document snapshots to detect unintended modifications.
+- Verify document version increments and preservation of committed changes.
+- Validate contact identity, privacy restrictions and access revocation.
+- Use an isolated temporary database with automated cleanup.
+
+Additionally, donor registration was manually verified through Postman, returning `201 Created`.
+
+### Verification Limitations
+
+- Independent execution of the integration suite could not be completed due to MongoDB Atlas DNS resolution issues.
+- Comprehensive manual verification of donation and claim APIs was deferred to Phase 5.
+- Successful automated test execution results are based on Codex's reported verification.
+
+### Outcome
+
+Code0's review helped identify gaps in concurrency testing and clarify business requirements. Subsequent improvements strengthened database integrity, privacy enforcement and integration test coverage without changing production business logic or introducing additional dependencies.
+
+The activity also improved my understanding of atomic database operations, optimistic concurrency control and deterministic race condition testing.
+
+The released-claim history limitation was accepted as an explicit MVP scope decision.
+
+Phase 3 was completed, with comprehensive manual testing deferred to Phase 5.
+
+## Activity 4 — Frontend Bug Hunting and Integration Review
+
+**Development phase:** Phase 4 — Responsive Frontend
+
+**Agent used:** Bug Hunter
+
+### Objective
+
+Identify functional defects, frontend-backend integration issues, privacy limitations and usability problems in the implemented application.
+
+### How Code0 helped
+
+Code0 analysed the frontend and its interaction with the backend APIs. It identified three significant findings:
+
+- Stale donation edits could overwrite previously committed changes.
+- Private pickup details could temporarily remain visible after access was revoked.
+- Session expiry during an action could cause users to lose their intended destination.
+
+It also identified a potential daylight-saving time ambiguity and distinguished confirmed source-code findings from issues requiring runtime verification.
+
+### Corrective Actions
+
+- Implemented client-aware optimistic concurrency control.
+- Added mandatory version validation to donation edits.
+- Reduced private detail refresh intervals and masked sensitive information during revalidation.
+- Preserved intended destinations after session expiry while preventing open redirects.
+- Extended regression tests and updated API documentation.
+
+### Verification Results
+
+| Test Scenario | Reported Result |
+|---|---|
+| Stale edit after competing update | 409 Conflict; database unchanged |
+| Stale edit after claim and release | 409 Conflict; database unchanged |
+| Existing concurrent write scenarios | Pass |
+| Private detail masking and revalidation | Pass |
+| Session recovery and redirect validation | Pass |
+| Production build | Pass |
+
+### Independent Verification
+
+- Reviewed the corrective changes against the reported defects.
+- Examined version validation, atomic update conditions and database integrity assertions.
+- Verified frontend-to-backend API connectivity.
+- Successfully executed the production build.
+- Confirmed that the Git whitespace check passed.
+- Verified basic browser compatibility using Chrome and Zen Browser.
+
+### Verification Limitations
+
+- Backend integration and focused browser regression results were reported by Codex.
+- Daylight-saving ambiguity handling was deferred due to the geographical scope of the MVP.
+- Comprehensive end-to-end testing remains scheduled for Phase 5.
+
+### Outcome
+
+Code0's Bug Hunter identified actionable defects that might have remained unnoticed during ordinary functional testing.
+
+The corrective changes improved data integrity, privacy enforcement and session recovery without introducing additional dependencies or unnecessary architectural complexity.
+
+This activity strengthened my understanding of frontend-backend integration, stale client state, optimistic concurrency control and session-aware navigation.
+
+Phase 4 was successfully completed following the corrective review.

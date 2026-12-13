@@ -45,11 +45,15 @@ Use this body for `POST /donations`. Adjust the dates to your pickup day before 
 
 All creation fields are required. Quantity must be a positive JSON number. The v1 declaration means “I confirm the preparation, storage and expiry information is accurate and I have handled the food responsibly.” This is the donor's affirmation. The platform does not certify the food. The server records `declarationVersion` and `declarationAcceptedAt`. Each edit requires fresh acceptance and replaces the prior acceptance. Identity, status, declaration metadata and lifecycle timestamps are server-controlled.
 
-For `PATCH /donations/:id`, send just the changed fields and acceptance. The server validates the merged document, including unchanged times.
+Before opening an edit form, fetch `GET /donations/:id` as the owning donor. Only this detail response includes `donation.version`. Keep the value with the original form data. Versions start at zero and increase with every successful edit or lifecycle transition. Lists, writes, other donors and claimants do not receive this field.
+
+For `PATCH /donations/:id`, send the original `version`, at least one changed field and fresh acceptance. The server validates the merged document, including unchanged times. For a new listing with version zero, the body could be
 
 ```json
-{ "quantity": 6, "declarationAccepted": true }
+{ "version": 0, "quantity": 6, "declarationAccepted": true }
 ```
+
+Missing or invalid versions return 400. Use a non-negative safe JSON integer. Creation does not accept a version. A stale version returns 409 even if a claim and release have restored the original status. Fetch the current details and review the changes before editing again. Never retry the old changes automatically with a new version.
 
 Example discovery and history requests follow.
 
@@ -66,7 +70,7 @@ Single reads and writes return `{ donation }`. Lists and writes omit addresses a
 
 ## How to verify in Postman
 
-1. Create a listing as a donor and edit it to 6 kg. Check the stored donor, status, quantity and declaration in Atlas. Try a pickup end beyond expiry or a client-supplied status and expect 400.
+1. Create a listing as a donor, fetch its details and edit it to 6 kg using the returned version. Repeat the edit with the old version and expect 409. Fetch the new version. Try a pickup end beyond expiry or a client-supplied status and expect 400.
 2. Discover it as an NGO. Confirm the address is absent. Send `POST /donations/:id/claim` with `{}`. Fetch the details as both parties and check contact access.
 3. As a volunteer, try to claim the same ID (409), release it (403) and collect it (403). As the donor, edit it with the valid PATCH body (409).
 4. Release as the NGO. Check that the address is hidden again. Claim as the volunteer, then POST to `/donations/:id/collect`. Check impact before donor acknowledgement. POST to `/donations/:id/acknowledge` as the donor. A repeat or cancellation now returns 409.
@@ -85,7 +89,7 @@ Errors include an `error` string. Expect 400 for invalid fields, IDs or filters,
 
 ## Implementation and verification results
 
-`server/src/donations.js` uses `requireUser` and the existing models. `donationInput.js` limits writable fields and query parameters. Claim uses one MongoDB `findOneAndUpdate` matching the ID, available status and `expiresAt > $$NOW`. Once the first write changes status, the next cannot match. A failed update may read the record to choose an error response. Other transitions also check status and ownership in the write. Edits check the version read before validation, and all updates increment it.
+`server/src/donations.js` uses `requireUser` and the existing models. `donationInput.js` limits writable fields and query parameters. Claim uses one MongoDB `findOneAndUpdate` matching the ID, available status and `expiresAt > $$NOW`. Once the first write changes status, the next cannot match. A failed update may read the record to choose an error response. Other transitions also check status and ownership in the write. Edits compare the submitted version with MongoDB’s `__v` before validation. The atomic update matches that same version, owner, ID, available status and server-side expiry condition, then increments `__v`. Clients cannot set `__v`.
 
 From the repository root run the following with the configured MongoDB account. It needs permission to create and drop a temporary database. The script starts a loopback Express server with the actual auth and donation routers and uses a random `phase3_` database. It checks the database name before cleanup. If forcibly interrupted, check Atlas for a leftover test database.
 
@@ -103,6 +107,7 @@ The concurrency tests pause a donor's PATCH after document validation and before
 | Invalid creation, unauthenticated discovery, wrong role, ownership and invalid partial edit | Rejected, zero records after invalid creations |
 | Valid edit, location and category matching, pagination | Stored quantity and declaration verified, distinct pages returned |
 | Concurrent NGO and volunteer claims | One 200 and one 409, stored claimant matched the winner |
+| Stale form submitted after another edit or a completed claim and release | Both returned 409 and left the entire stored record unchanged. Missing, malformed and unsafe versions returned 400. |
 | Overlapping donor edits | The 7 kg edit returned 200 and advanced the version once. The paused 99 kg edit returned 409 and left the entire winning record unchanged. |
 | Pending edit during claim | Claim returned 200, PATCH returned 409, claimed record unchanged |
 | Pending edit during cancellation | Cancellation returned 200, PATCH returned 409, cancelled record unchanged |
@@ -117,6 +122,5 @@ The concurrency tests pause a donor's PATCH after document validation and before
 
 - Expiry is computed independently of status. There is no deletion job. Expired listings cannot be edited or newly claimed. Existing claims may still be released, cancelled or confirmed. Pickup times describe the agreed window and do not gate confirmation.
 - The MVP stores one claimant and no release log. It cannot reconstruct previous recipients or count releases.
-- The version check covers changes between the server reading a donation and writing the edit. The API does not receive a client version, so it cannot detect a stale form opened before a claim and release if the PATCH starts after both have finished.
 - Unit totals combine case variants such as KG and kg, with no conversion between g and kg or reconciliation of different spellings.
-- Only structured fields are protected. Keep private details out of public titles and descriptions. The API uses the existing same-site cookie setup. Browser integration remains outside Phase 3.
+- Only structured fields are protected. Keep private details out of public titles and descriptions. See [Phase 4](phase-4.md) for browser integration.

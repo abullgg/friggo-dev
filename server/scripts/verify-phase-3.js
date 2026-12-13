@@ -34,6 +34,8 @@ const readDonation = id => Donation.findById(id).select('+pickupAddress').lean()
 async function verifyStaleEdit(id, donor, actor, actions, expectedStatus) {
   const path = '/donations/' + id;
   const original = await readDonation(id);
+  const { version } = (await request(donor, path, 200)).donation;
+  assert.equal(version, original.__v);
   const competingEdit = actions.includes('edit');
   let committed;
   let paused = false;
@@ -46,7 +48,7 @@ async function verifyStaleEdit(id, donor, actor, actions, expectedStatus) {
     paused = true; // Let the competing PATCH validate and commit normally.
     for (const action of actions) {
       if (action === 'edit') {
-        await request(actor, path, 200, { quantity: 7, declarationAccepted: true }, 'PATCH');
+        await request(actor, path, 200, { version, quantity: 7, declarationAccepted: true }, 'PATCH');
       } else {
         await request(actor, path + '/' + action, 200, {});
       }
@@ -54,7 +56,7 @@ async function verifyStaleEdit(id, donor, actor, actions, expectedStatus) {
     committed = await readDonation(id);
   });
   try {
-    await request(donor, path, 409, { quantity: 99, declarationAccepted: true }, 'PATCH');
+    await request(donor, path, 409, { version, quantity: 99, declarationAccepted: true }, 'PATCH');
   } finally {
     hook.mock.restore();
   }
@@ -85,12 +87,12 @@ async function verify() {
     pickupStart: time(5), pickupEnd: time(60), declarationAccepted: true,
   };
   const create = async fields => (await request(donor, '/donations', 201, { ...food, ...fields })).donation._id;
-  const redacted = data => assert.doesNotMatch(JSON.stringify(data), /pickupAddress|Private door|phone|contact/);
+  const redacted = data => assert.doesNotMatch(JSON.stringify(data), /pickupAddress|Private door|phone|contact|"version"|__v/);
   await request('', '/donations', 401);
   await request(ngo, '/donations', 403, food);
   for (const invalid of [
     { quantity: 0 }, { quantity: '5' }, { declarationAccepted: false }, { donor: 'fake' },
-    { status: 'claimed' }, { title: ' ' }, { preparedAt: '2026-02-30T12:00:00Z' },
+    { version: 0 }, { status: 'claimed' }, { title: ' ' }, { preparedAt: '2026-02-30T12:00:00Z' },
     { expiresAt: time(-1) }, { pickupEnd: time(130) }, { pickupStart: time(65) },
   ]) await request(donor, '/donations', 400, { ...food, ...invalid });
   assert.equal(await Donation.countDocuments(), 0);
@@ -98,9 +100,23 @@ async function verify() {
   const path = '/donations/' + id;
   const action = (user, name, status = 200) => request(user, path + '/' + name, status, {});
   const edit = (user, fields, status) => request(user, path, status, fields, 'PATCH');
-  await edit(stranger, food, 403);
-  await edit(donor, { pickupEnd: time(1), declarationAccepted: true }, 400);
-  await edit(donor, { quantity: 6, declarationAccepted: true }, 200);
+  const { version } = (await request(donor, path, 200)).donation;
+  assert.equal(version, 0);
+  redacted(await request(stranger, path, 200));
+  await edit(stranger, { ...food, version }, 403);
+  for (const invalid of [undefined, null, '0', -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    await edit(donor, { version: invalid, quantity: 6, declarationAccepted: true }, 400);
+  }
+  await edit(donor, { version, __v: 2, quantity: 6, declarationAccepted: true }, 400);
+  await edit(donor, { version, pickupEnd: time(1), declarationAccepted: true }, 400);
+  await edit(donor, { version, quantity: 6, declarationAccepted: true }, 200);
+  // A second tab submits only after the first edit has fully committed.
+  const saved = await readDonation(id);
+  const nextVersion = (await request(donor, path, 200)).donation.version;
+  assert.equal(nextVersion, version + 1);
+  await edit(donor, { version, quantity: 99, declarationAccepted: true }, 409);
+  assert.deepEqual(await readDonation(id), saved);
+  console.log('PASS stale form after completed edit rejected, record unchanged');
   const stored = await Donation.findById(id);
   assert.equal(stored.quantity, 6);
   assert.equal(stored.declarationVersion, 'v1');
@@ -136,15 +152,21 @@ async function verify() {
       const { donation } = await request(viewer, path, 200);
       assert.equal(donation.pickupAddress, food.pickupAddress);
       assert.deepEqual(donation.contact, contacts.get(other));
+      assert.equal('version' in donation, viewer === donor);
     }
   }
   await verifyContacts(winner);
   redacted(await request(loser, path, 404));
   redacted(await request(stranger, path, 404));
-  await edit(donor, food, 409);
+  await edit(donor, { ...food, version: claimed.__v }, 409);
   await action(loser, 'release', 403);
   await action(loser, 'collect', 403);
   await action(winner, 'release');
+  const released = await readDonation(id);
+  assert.equal(released.__v, nextVersion + 2);
+  await edit(donor, { version: nextVersion, quantity: 99, declarationAccepted: true }, 409);
+  assert.deepEqual(await readDonation(id), released);
+  console.log('PASS stale form after completed claim and release rejected, record unchanged');
   redacted(await request(winner, path, 200));
   assert.equal((await request(donor, path, 200)).donation.contact, undefined);
   assert.equal((await Donation.findById(id)).claimedAt, undefined);
@@ -192,7 +214,7 @@ async function verify() {
   const beforeEdit = await readDonation(expired);
   assert.equal(beforeEdit.status, 'available');
   assert.ok(beforeEdit.expiresAt <= Date.now());
-  await request(donor, '/donations/' + expired, 409, { quantity: 8, declarationAccepted: true }, 'PATCH');
+  await request(donor, '/donations/' + expired, 409, { version: beforeEdit.__v, quantity: 8, declarationAccepted: true }, 'PATCH');
   assert.deepEqual(await readDonation(expired), beforeEdit, 'Expired PATCH changed the donation');
   console.log('PASS expired donation PATCH returned 409, record unchanged');
   await request(volunteer, '/donations/' + expired + '/claim', 409, {});

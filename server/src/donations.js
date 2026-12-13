@@ -73,6 +73,7 @@ router.get('/donations/:id', handle(async (req, res) => {
   const donation = summary(row);
   if (row.canViewPrivateDetails(req.user)) {
     donation.pickupAddress = row.pickupAddress;
+    if (row.donor.equals(req.user._id)) donation.version = row.__v;
     const other = req.user.role === 'donor' ? row.claimant : row.donor;
     if (other && ['claimed', 'collected'].includes(row.status)) {
       donation.contact = await User.findById(other).select('name phone -_id').lean();
@@ -86,7 +87,12 @@ router.get('/donations/:id', handle(async (req, res) => {
 
 async function saveListing(req, res) {
   if (req.user.role !== 'donor') return forbidden(res);
-  const fields = listingFields(req.body);
+  const { version, ...changes } = req.body;
+  if (req.params.id && (!Number.isSafeInteger(version) || version < 0)) {
+    return res.status(400).json({ error: 'Supply the original donation version.' });
+  }
+  // Version is a precondition for edits, never a writable field.
+  const fields = listingFields(req.params.id ? changes : req.body);
   if (!fields) {
     return res.status(400).json({ error: 'Provide valid listing fields and accept the declaration.' });
   }
@@ -97,13 +103,13 @@ async function saveListing(req, res) {
   const row = await Donation.findById(req.params.id).select('+pickupAddress');
   if (!row) return missing(res);
   if (!row.donor.equals(req.user._id)) return forbidden(res);
-  if (row.status !== 'available' || row.expiresAt <= Date.now()) return conflict(res);
+  if (row.__v !== version || row.status !== 'available' || row.expiresAt <= Date.now()) return conflict(res);
 
   // Validate the merged window using the document hook. Guard against intervening writes.
   row.set(fields);
   await row.validate();
   const updated = await Donation.findOneAndUpdate(
-    { _id: row._id, donor: req.user._id, status: 'available', __v: row.__v, ...unexpired },
+    { _id: row._id, donor: req.user._id, status: 'available', __v: version, ...unexpired },
     { $set: fields, $inc: { __v: 1 } }, { new: true },
   );
   if (!updated) return conflict(res);
