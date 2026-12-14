@@ -42,7 +42,7 @@ export default function DonationForm({ user, donation }) {
       if (Object.keys(fields).length === 1) throw new Error('Change at least one field before saving.');
       if (donation) fields.version = donation.version;
       const result = await api(donation ? back : '/donations', fields, donation ? 'PATCH' : 'POST');
-      go('/donations/' + result.donation._id, donation ? 'Changes saved.' : 'Donation published.');
+      go('/donations/' + result.donation._id, donation ? 'Changes saved.' : 'Donation published.', result.donation);
     } catch (err) {
       setError(err);
       setBusy(false);

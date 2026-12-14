@@ -49,6 +49,8 @@ button:disabled { cursor:wait; opacity:.65 }
 .brand span,.overline { color:var(--clay) }
 nav { gap:clamp(1rem,2.5vw,2.5rem) }
 nav a,nav button { font-weight:580 }
+.identity { border-left:1px solid var(--line); padding-left:1rem; line-height:1.35 }
+.identity strong { display:block; max-width:min(15vw,14rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .toggle { display:none }
 footer { border-top:1px solid var(--line); padding:2rem 0 }
 footer .brand { font-size:1.45rem }
@@ -117,6 +119,8 @@ caption,td,th { text-align:left; padding:.8rem .4rem; border-bottom:1px solid va
   .toggle { display:flex; padding:.55rem .9rem }
   nav#links { display:none }
   nav#links.open { display:grid; width:100%; gap:.3rem; padding-bottom:.5rem }
+  .identity { grid-row:1; text-align:center; padding:0 0 .75rem; border:0; border-bottom:1px solid var(--line) }
+  .identity strong { max-width:none; white-space:normal; overflow-wrap:anywhere }
   .hero h1 { font-size:5.2vw }
   .hero .button { padding:.8rem 1rem; font-size:1rem }
   .guide li { display:block }

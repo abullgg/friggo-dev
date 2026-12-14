@@ -1,0 +1,37 @@
+# Phase 5 — Test Plan
+
+**Priority:** P0 = required for Phase 5 acceptance; P1 = important regression coverage; P2 = useful boundary or exploratory coverage.
+
+## Proposed Automated Tests
+
+Use isolated test accounts and an isolated MongoDB instance or database. API tests should make assertions through HTTP; browser tests can use controlled API responses for failure cases.
+
+| ID | Scenario and preconditions | Steps | Expected result | Priority |
+| --- | --- | --- | --- | --- |
+| A01 | **Authentication lifecycle.** Registered user, fresh client. | Log in with normalized email; call `/auth/me`; log out; retry `/auth/me` with the old cookie; log in again. | Login and restoration succeed; logout revokes the old token; a new login works. Responses omit password and session hashes. | P0 |
+| A02 | **Invalid and duplicate credentials.** Existing account. | Register with the same email in different case; try wrong password, unknown email, missing fields and invalid role. | Duplicate returns 409; invalid credentials fail without a session; invalid registration returns 400. | P0 |
+| A03 | **Session replacement and expiry.** Account with a session; controllable test clock or expiry fixture. | Log in again and try both cookies; then test an expired session. | Only the newest session works; expired token is rejected. Cookie has HTTP-only, SameSite and appropriate expiry attributes; Secure is present in production mode. | P0 |
+| A04 | **Role and ownership matrix.** Two donors, one NGO and one volunteer; available and claimed listings. | Exercise create, edit, cancel, claim, release, collect and acknowledge as the wrong role or non-owner. | Unauthorized operations fail and the stored listing remains unchanged. Include recipient attempts to create/edit and donor attempts to collect. | P0 |
+| A05 | **Authentication limits.** Isolated server process and controllable clock. | Reach the registration and login attempt limits, send one extra request, then advance beyond the window and retry. | Extra request returns 429 with `Retry-After`; requests work after reset. Test the two limits independently. | P1 |
+| L01 | **Cancel versus collect race.** Claimed listing. | Submit donor cancellation and claimant collection concurrently. Repeat with forced order if the harness supports it. | Exactly one transition succeeds; final status, timestamps, private access and impact agree with the winner. | P0 |
+| L02 | **Release versus collect race.** Claimed listing. | Submit both actions concurrently as the claimant. | Only one transition succeeds. Released listing has no active claimant; collected listing retains the claimant and is counted once. | P0 |
+| L03 | **Repeat actions.** Listings in available, claimed, collected and cancelled states. | Repeat claim, release, collect, cancel and acknowledgement where applicable. | Invalid repeats fail without changing timestamps, ownership or impact totals. | P1 |
+| P01 | **Privacy across all response types.** Distinct donor, claimant and unrelated users. | Check discovery, personal history, write responses and detail responses before claim, after claim, release, cancellation and collection. | Address and contact appear only where authorised; unrelated and former claimants cannot retrieve them. Verify exact field values, not just field presence. | P0 |
+| V01 | **Input boundaries.** Authenticated donor and valid base listing. | Submit missing, null and over-length fields; negative and fractional quantities; malformed JSON; oversized bodies; unexpected writable fields. | Valid boundaries succeed; invalid input returns an appropriate 4xx and creates or changes no record. | P1 |
+| V02 | **Expiry and time boundaries.** Valid fixture; controlled time where possible. | Test expiry at and just after the current server time; equal/reversed pickup boundaries; offset and leap-day timestamps. | Expired food cannot be discovered or newly claimed; accepted and rejected time relationships match the documented rules. No invalid write persists. | P0 |
+| H01 | **Impact and history isolation.** Several users with available, cancelled and collected donations, including decimal quantities and multiple units. | Fetch each user’s history and impact before and after collection and acknowledgement. | Only that user’s records count; a collection counts once before and after acknowledgement; unit groups stay separate and decimal totals are correct. | P1 |
+| F01 | **Session recovery and failed requests.** Browser test with controlled `/auth/me` and API responses. | Simulate expired session during an action, a 500, a network failure and a later successful retry. | The user sees an actionable error or login prompt, no false success is shown, and the current state is reloaded before retrying an action. | P0 |
+| F02 | **Claim conflict.** Two recipients viewing the same available listing. | Complete a claim in one session, then claim from the other. | The second user sees an understandable conflict and current state; no private contact appears for the loser. | P0 |
+| F03 | **Loading and empty states.** Controlled delayed, empty and failing API responses. | Open discovery, history, impact and detail pages for each response. | Loading is distinguishable from empty and error states; retry or navigation remains usable. | P1 |
+| F04 | **Large personal history.** More than 100 personal records, with older active records and mixed statuses. | Open dashboard, active list and history; navigate pages. | Older active records are included, counts match the fixtures, and pagination does not omit or duplicate records in a stable dataset. | P1 |
+
+## Manual Verification
+
+
+| ID | Scenario and preconditions | Steps | Expected result | Priority |
+| --- | --- | --- | --- | --- |
+| M01 | **Complete role workflows.** Test accounts for a donor, NGO and volunteer. | On desktop, create and edit a donation; let the NGO discover, claim and release it; let the volunteer claim and collect it; acknowledge as donor. Repeat with NGO as the final claimant. | Each role can complete its workflow; correct contacts, status, history and impact appear at each step. | P0 |
+| M02 | **Mobile navigation and forms.** Narrow viewport or phone. | Repeat the core create-to-collect journey; use the menu, filters, confirmation prompts and error messages. | Controls remain visible and usable without horizontal clipping; role navigation and feedback are understandable. | P0 |
+| M03 | **Open-tab privacy refresh.** Donor and claimant in separate sessions. | Keep claimant details open; cancel from donor session. Also test returning to a hidden tab after cancellation or release. | Restricted details disappear after the documented refresh or tab return; subsequent fetches do not reveal them. Record any visible delay. | P1 |
+| M04 | **Date entry and accessibility.** Browser in the intended local timezone. | Enter pickup times around midnight; navigate forms and confirmation prompts using only a keyboard. If the product will serve DST regions, also try a skipped and repeated hour. | Displayed and saved times agree; focus and labels make the workflow usable; any DST ambiguity is identified for a product decision. | P1 |
+| M05 | **Production build.** Dependencies installed in a suitable test environment. | Run `npm run build` from the repository root and inspect the result. | Build exits successfully and produces the client artifact. This is a build check, not a deployment. | P0 |

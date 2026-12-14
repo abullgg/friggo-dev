@@ -59,9 +59,11 @@ router.get('/me/donations', list(false));
 router.get('/me/impact', handle(async (req, res) => {
   const quantities = await Donation.aggregate([
     { $match: { ...personalFilter(req.user), status: 'collected' } },
-    { $group: { _id: { $toLower: '$unit' }, quantity: { $sum: '$quantity' }, count: { $sum: 1 } } },
+    // Sum decimal quantities before converting the total back to a JSON number.
+    { $group: { _id: { $toLower: '$unit' },
+      quantity: { $sum: { $toDecimal: { $toString: '$quantity' } } }, count: { $sum: 1 } } },
     { $sort: { _id: 1 } },
-    { $project: { _id: 0, unit: '$_id', quantity: 1, count: 1 } },
+    { $project: { _id: 0, unit: '$_id', quantity: { $toDouble: '$quantity' }, count: 1 } },
   ]);
   const completedCollections = quantities.reduce((total, row) => total + row.count, 0);
   res.json({ completedCollections, quantities });

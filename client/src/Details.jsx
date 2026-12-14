@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, go } from './api';
+import { api, donationState, go } from './api';
 import { date, Feedback, home, Intro, timezone } from './shared';
 import DonationForm from './DonationForm';
 
@@ -11,10 +11,9 @@ const actions = {
   acknowledge: ['Acknowledge collection', 'Confirm that the recipient picked up this donation.', 'Collection acknowledged.'],
 };
 
-function Controls({ donor, item, url }) {
+function Controls({ donor, item, url, onFailure }) {
   const [action, select] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const owner = donor && !!item.pickupAddress;
   const available = item.status === 'available' && !item.expired;
   const claimed = item.status === 'claimed';
@@ -22,16 +21,17 @@ function Controls({ donor, item, url }) {
   async function confirm() {
     setBusy(true);
     try {
-      await api(url + '/' + action, {});
-      go(action === 'release' ? '/claims' : url, actions[action][2]);
+      const { donation } = await api(url + '/' + action, {});
+      if (action === 'release') go('/claims', actions[action][2]);
+      else go(url, actions[action][2], donation);
     } catch (err) {
       if ([403, 404, 409].includes(err.status)) {
         go(url, action === 'claim' ? 'Couldn’t claim this donation. It may have expired or someone else claimed it first.'
           : 'The donation changed. Your action was not applied.');
         return;
       }
-      setError(err.message);
-      setBusy(false);
+      // A lost response can mean the write committed. Read before offering another action.
+      if (err.status !== 401) onFailure(err.message);
     }
   }
   function button(key, secondary = false) {
@@ -40,9 +40,8 @@ function Controls({ donor, item, url }) {
   }
   if (action) return <section className="panel confirm" aria-label="Confirm action">
     <h2>{actions[action][0]}?</h2><p>{actions[action][1]}</p>
-    {error && <p role="alert" className="error notice">{error}</p>}
     <div className="actions">
-      <button autoFocus disabled={busy} onClick={() => { select(''); setError(''); }}>Go back</button>
+      <button autoFocus disabled={busy} onClick={() => select('')}>Go back</button>
       <button className="button" disabled={busy} onClick={confirm}>{busy ? 'Saving…' : 'Yes, ' + actions[action][0].toLowerCase()}</button>
     </div>
   </section>;
@@ -56,7 +55,7 @@ function Controls({ donor, item, url }) {
   </div>;
 }
 
-function useDonation(url, editing) {
+function useDonation(url, editing, revision) {
   const [result, setResult] = useState({});
   useEffect(() => {
     let pending;
@@ -89,7 +88,7 @@ function useDonation(url, editing) {
         pending = null;
         // A form keeps its original snapshot. Public details have no private fields to refresh.
         const watchPrivate = !editing && Boolean(donation.pickupAddress);
-        setResult({ item: donation, checking: watchPrivate && document.hidden });
+        setResult({ revision, item: donation, checking: watchPrivate && document.hidden });
         if (!watchPrivate) {
           stop();
         } else if (!timer) {
@@ -102,18 +101,19 @@ function useDonation(url, editing) {
       } catch (error) {
         if (signal.aborted) return;
         stop();
-        setResult({ error });
+        setResult({ revision, error });
       }
     }
     load();
     return stop;
-  }, [url, editing]);
-  return result;
+  }, [url, editing, revision]);
+  return result.revision === revision ? result : {};
 }
 
-export default function Details({ user, id, editing }) {
+export default function Details({ user, id, editing, notice, noticeState }) {
   const url = '/donations/' + id;
-  const { item, error, checking } = useDonation(url, editing);
+  const [failure, setFailure] = useState(null);
+  const { item, error, checking } = useDonation(url, editing, failure);
   const donor = user.role === 'donor';
 
   if (!item) return <Feedback error={error} />;
@@ -122,6 +122,8 @@ export default function Details({ user, id, editing }) {
     : <p role="alert">Editing isn’t available. <a href={url}>View donation</a></p>;
 
   return <>
+    {!checking && !failure && noticeState === donationState(item) &&
+      <div role="status" className="notice">{notice}</div>}
     <Intro eyebrow={item.status + (item.expired ? ' · Expired' : '')} title={item.title}>
       <p>{item.quantity} {item.unit} · {item.category} · {item.area}, {item.city}</p>
     </Intro>
@@ -142,8 +144,13 @@ export default function Details({ user, id, editing }) {
           {!checking && item.pickupAddress && <><dt>Address</dt><dd>{item.pickupAddress}</dd></>}
           {!checking && item.contact && <><dt>{donor ? 'Recipient' : 'Donor'}</dt>
             <dd>{item.contact.name} · <a href={'tel:' + item.contact.phone}>{item.contact.phone}</a></dd></>}
-          {['claimedAt', 'collectedAt', 'acknowledgedAt'].map(key => item[key] &&
-            <React.Fragment key={key}><dt>{key.slice(0,-2)}</dt><dd>{date(item[key])}</dd></React.Fragment>)}
+          {item.claimedAt && <>
+            <dt>{item.status === 'cancelled' ? 'Claim placed before cancellation' :
+              item.status === 'collected' ? 'Claim placed before collection' : 'Claim placed'}</dt>
+            <dd>{date(item.claimedAt)}</dd>
+          </>}
+          {item.collectedAt && <><dt>Collected at</dt><dd>{date(item.collectedAt)}</dd></>}
+          {item.acknowledgedAt && <><dt>Acknowledged by donor at</dt><dd>{date(item.acknowledgedAt)}</dd></>}
         </dl>
         {item.status === 'available' && !item.expired && <small>Contact details are shared after a claim. The pickup address is private to the donor and claimant.</small>}
       </section>
@@ -151,7 +158,9 @@ export default function Details({ user, id, editing }) {
     {item.expired && <p className="notice error">This food has expired.
       {!donor && item.status === 'claimed' && ' Only confirm a collection that has already taken place.'}</p>}
     {donor && item.status === 'claimed' && <p className="notice">Editing is locked while this food is claimed.</p>}
-    <Controls key={item.updatedAt + item.expired} item={item} donor={donor} url={url} />
+    {failure && <p role="alert" className="error notice">{failure.message} Check the updated details before trying again.</p>}
+    <Controls key={item.updatedAt + item.expired} item={item} donor={donor} url={url}
+      onFailure={message => setFailure({ message })} />
     <div className="actions"><a href={home(user)}>Back to {donor ? 'dashboard' : 'discovery'}</a>
       <a href="/history">View history</a></div>
   </>;

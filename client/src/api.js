@@ -41,8 +41,15 @@ export async function api(path, body, method = body ? 'POST' : 'GET', signal) {
   return data;
 }
 
-export function go(url, message) {
+// Bind a success message to the write that produced it without storing private fields.
+export function donationState({ _id, status, updatedAt, expired }) {
+  return JSON.stringify([_id, status, updatedAt, expired]);
+}
+
+export function go(url, message, donation) {
   if (message) sessionStorage.setItem('notice', message);
+  if (donation) sessionStorage.setItem('noticeState', donationState(donation));
+  else sessionStorage.removeItem('noticeState');
   location.assign(url);
 }
 
