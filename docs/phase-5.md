@@ -34,6 +34,10 @@ The last three issues were found during my manual walkthrough. I added them to t
 
 Success messages for donation actions now depend on the listing ID, status, update timestamp and expiry flag returned by the write. A change in another session becomes visible at the next access check, which runs every 15 seconds for visible private details and on focus or tab return.
 
+## Code0 assistance
+
+I used Code0's Test Writer to review the existing tests and identify missing coverage. Its proposed test plan helped me prioritise the automated tests and organise my independent manual checks.
+
 ## Verification
 
 ### Automated test results

@@ -77,6 +77,10 @@ Vite prints the frontend URL. Express uses port 3000 by default. The backend loa
 
 The real environment file and database credentials are excluded from Git. Only the example configuration is committed.
 
+## Code0 assistance
+
+I used Code0 to review the project structure, npm workspaces, server startup and MongoDB configuration before starting the application checks.
+
 ## Verification
 
 I started both services and verified the following locally:

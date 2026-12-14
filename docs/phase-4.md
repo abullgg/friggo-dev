@@ -45,6 +45,10 @@ No session tokens or donation form data are stored in browser storage. Storage i
 
 Discovery uses case-insensitive exact filters for city, area and category. History uses API pagination. The donor overview and active lists fetch personal records in batches of 100 and filter them locally. Impact values come directly from the backend.
 
+## Code0 assistance
+
+I used Code0's Bug Hunter to identify stale edits, delayed removal of private details and lost navigation context after session expiry. I also used its Graph panel during the final review to explore the frontend and backend dependencies.
+
 ## Verification
 
 The logged frontend verification covered registration, login, donation creation and editing, competing claims, release, collection, cancellation, privacy, history and impact. Responsive checks were completed in Chrome at 320, 390, 768 and 1366 px.

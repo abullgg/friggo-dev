@@ -62,6 +62,10 @@ Example registration body:
 
 Login requires only email and password; logout accepts `{}`. The session cookie is HTTP-only and uses SameSite=Lax. Setting `NODE_ENV=production` enables the Secure cookie attribute, so the production API must be served over HTTPS. This setting does not enable TLS on its own.
 
+## Code0 assistance
+
+I used Code0's Security Reviewer to examine authentication and session handling. Its findings helped me decide to add rate limiting, restrict concurrent password hashing and document production cookie settings.
+
 ## Verification
 
 I tested the authentication APIs through Postman and checked the stored records in MongoDB Atlas.

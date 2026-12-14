@@ -117,6 +117,10 @@ Error responses include an `error` message.
 | 413 | Request exceeds 32 KB |
 | 415 | Expected JSON body |
 
+## Code0 assistance
+
+I used Code0's PR Reviewer to review the donation APIs, identify gaps in concurrency testing and clarify how released claims are handled. I later explored the backend's feature map in the Functions panel to check code relationships.
+
 ## Verification
 
 The Phase 3 integration script was designed to run against an isolated database with fresh test accounts. It starts a local Express server using the actual routes and creates a random `phase3_` database, then removes it after testing.
