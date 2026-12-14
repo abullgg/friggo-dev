@@ -90,7 +90,13 @@ Other commands:
 | --- | --- |
 | `npm test` | Run automated API and browser tests |
 | `npm run build` | Build the frontend into `client/dist` |
-| `npm start` | Start the Express backend only |
+| `npm start` | Start Express (also serves the React build when `NODE_ENV=production`) |
+
+### Production deployment
+
+In production, Express serves the built React frontend and `/api/v1` on the same origin. Build the frontend before starting the server.
+
+For a Render Node web service, use `npm ci --include=dev && npm run build` as the build command and `npm start` as the start command. Set `NODE_ENV=production` and `MONGODB_URI` in the hosting dashboard, and allow the service's outbound IP ranges in MongoDB Atlas. Use `/health` for the health check. Do not put credentials in the repository.
 
 ## Screenshots
 
@@ -151,3 +157,4 @@ My development decisions and results are documented phase by phase:
 3. [Donation and claim APIs](docs/phase-3.md)
 4. [Responsive frontend](docs/phase-4.md)
 5. [Testing and refinement](docs/phase-5.md)
+6. [Documentation and deployment](docs/phase-6.md)

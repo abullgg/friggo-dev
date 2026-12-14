@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import { setServers } from 'node:dns';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import mongoose from 'mongoose';
 import auth from './auth.js';
@@ -29,6 +32,26 @@ app.get('/health', (_request, response) => {
     database: connected ? 'connected' : 'disconnected',
   });
 });
+
+// Keep API failures as JSON instead of sending the React page.
+app.use('/api/v1', (_request, response) => {
+  response.status(404).json({ error: 'API endpoint not found.' });
+});
+
+// A single origin serves both the production frontend and the API.
+if (process.env.NODE_ENV === 'production') {
+  const clientDir = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+  const index = join(clientDir, 'index.html');
+  if (!existsSync(index)) {
+    console.error('Frontend build is missing. Run npm run build before starting production.');
+    process.exit(1);
+  }
+  app.use(express.static(clientDir));
+  app.get('*', (request, response, next) => {
+    if (!request.accepts('html')) return next();
+    response.sendFile(index);
+  });
+}
 
 try {
   await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
