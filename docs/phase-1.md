@@ -1,31 +1,98 @@
-# Phase 1: requirements and foundation
+# Phase 1 - Requirements and foundation
 
-## Roles and permissions
+**Status:** Completed
 
-- Every account has exactly one role: donor, NGO, or volunteer. All roles can self-register.
-- A donor creates and manages their own donations. They may edit an available donation, cancel an uncollected donation, and acknowledge collection after the claimant confirms it.
-- An NGO or volunteer can discover available donations, claim an entire unexpired donation, release their own claim, and confirm collection of their own claim. They cannot claim their own donation through the same account.
-- Only one recipient may hold a claim at a time. All permission and ownership checks must be enforced on the server.
+## Objective
 
-## Donation lifecycle
+I wanted to build a simple food-sharing platform where people with surplus food could connect with local NGOs and volunteers. My first priority was to define the workflow and set up a reliable MERN foundation before building any features.
 
-Donations start as `available`. An eligible recipient can claim an unexpired donation, changing it to `claimed`; only the claimant can release it back to `available` or confirm it as `collected`. The donor can cancel an uncollected donation, whether available or claimed, changing it to `cancelled`. Collected and cancelled donations remain in history. The donor may acknowledge a collected donation without changing its status.
+## Design decisions
 
-Expiry is evaluated using server time, independently of status. Expired donations remain in history but cannot be discovered as available or claimed. A release after expiry does not make the donation discoverable or claimable. Claiming must use a single conditional atomic update to prevent multiple successful claims. Details are locked while claimed.
+I kept the first version small and focused on the following:
 
-## Validation rules
+- Each account has one role: donor, NGO or volunteer. All three roles can register independently.
+- A donor can create, edit and cancel their own donations. After a collection, they can acknowledge it.
+- An NGO or volunteer can find food, claim an entire donation, release a claim and confirm collection.
+- Only one recipient can claim a donation at a time. A donor cannot claim their own donation.
+- Pickup arrangements happen directly between the donor and the recipient. Discovery is based on city, area and food category.
 
-- Require the user and donation fields listed in the plan; normalize email and enforce uniqueness. Validate role against the three allowed values.
-- Require a positive quantity, a unit, meaningful food and location details, preparation time, storage condition, expiry time, and pickup window. Reject invalid dates, preparation after expiry, a pickup window with an end before its start, and a pickup window outside the safe period from preparation to expiry. New donations must not already be expired.
-- Require the donor to affirm that preparation, storage and expiry information is accurate and the food was handled responsibly. Record the declaration version and acceptance time. This is a donor declaration, not platform certification.
-- Validate all input and enforce permissions on the server. Exact field lengths, accepted categories and units can be selected when the models and forms are implemented.
+### Donation lifecycle
 
-## Privacy boundaries
+| Current status | Action | New status |
+| --- | --- | --- |
+| Available | Recipient claims | Claimed |
+| Claimed | Recipient releases | Available |
+| Claimed | Recipient confirms collection | Collected |
+| Available or claimed | Donor cancels | Cancelled |
+| Collected | Donor acknowledges | Collected |
 
-Password hashes are never returned. Pickup addresses and contact details are visible only to the donor and the authorized claimant. Discovery and other responses must omit these details for everyone else, including after a claim is released. Authentication cookies must be HTTP-only, with appropriate expiry and production security settings. Avoid logging secrets or private details.
+I decided to check expiry separately from the donation status. Expired donations stay in history but cannot be discovered or newly claimed. Releasing an expired claim does not make the donation available for discovery again.
 
-## Local setup
+Donation details are locked while claimed. Claiming must use an atomic database update so that two recipients cannot successfully claim the same donation.
 
-Install Node.js 20.19+ or 22.12+ and npm, and have a MongoDB instance available. Run `npm install` from the repository root, copy `server/.env.example` to `server/.env`, and set `MONGODB_URI` to the instance's connection string. Run `npm run dev` from the root to start Vite and the server. Vite prints its local URL; the server defaults to port 3000. `GET http://localhost:3000/health` reports database connectivity. The server loads `server/.env` when started through the workspace scripts and exits if MongoDB is unavailable at startup. Run `npm run build` to build the client and `npm start` to start the server alone.
+### Validation and privacy
 
-Do not commit `.env` files or credentials. The example URI contains no credentials.
+The backend checks all required fields, normalises email addresses and validates roles. Food listings require a positive quantity, unit, food and location details, preparation and expiry times, storage conditions and a valid pickup window. Preparation must precede expiry, and the pickup window must fall between preparation and expiry.
+
+I included a food safety declaration so that donors confirm their information and handling practices. The application records the declaration version and acceptance time. This is the donor's declaration, not a food safety certification by the platform.
+
+Password hashes and session data must never appear in API responses. The owner can see the pickup address; only the authorised claimant can see it and the donor's contact details while the donation is claimed or collected. Discovery responses do not contain private contact information. Access is revoked when a claim is released or cancelled.
+
+## Implementation
+
+I selected the MERN stack and organised the project as an npm workspace to keep frontend and backend development separate while sharing root commands.
+
+| Component | Technology |
+| --- | --- |
+| Frontend | React and Vite |
+| Backend | Node.js and Express |
+| Database | MongoDB Atlas and Mongoose |
+| Project structure | `client/`, `server/` and shared npm scripts |
+
+### Local setup
+
+The project requires Node.js 20.19+ or 22.12+, npm and a MongoDB instance.
+
+From the repository root:
+
+```powershell
+npm install
+Copy-Item server/.env.example server/.env
+```
+
+Set `MONGODB_URI` in `server/.env`, then start both services:
+
+```powershell
+npm run dev
+```
+
+Vite prints the frontend URL. Express uses port 3000 by default. The backend loads its environment file through the workspace scripts and starts listening after connecting to MongoDB.
+
+| Command or endpoint | Purpose |
+| --- | --- |
+| `npm run dev` | Start frontend and backend |
+| `npm start` | Start backend only |
+| `npm run build` | Build the frontend |
+| `GET http://localhost:3000/health` | Check database connectivity |
+
+The real environment file and database credentials are excluded from Git. Only the example configuration is committed.
+
+## Verification
+
+I started both services and verified the following locally:
+
+| Check | Result |
+| --- | --- |
+| React frontend | Loaded successfully |
+| Express server | Listening on port 3000 |
+| MongoDB Atlas | Connected successfully |
+| Health endpoint | Returned a successful response |
+| Environment file | Excluded from Git |
+
+## Limitations
+
+The hosting provider and production configuration were intentionally left for Phase 6. The local backend cannot start if its database connection fails.
+
+## Outcome
+
+The project structure, core requirements and local environment were ready. This gave me a clear basis for implementing authentication and the data models in Phase 2.

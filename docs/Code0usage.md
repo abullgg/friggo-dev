@@ -253,3 +253,54 @@ The corrective changes improved data integrity, privacy enforcement and session 
 This activity strengthened my understanding of frontend-backend integration, stale client state, optimistic concurrency control and session-aware navigation.
 
 Phase 4 was successfully completed following the corrective review.
+
+## Activity 5 - Test Planning and Regression Verification
+
+**Development phase:** Phase 5 - Testing and Refinement
+
+**Agent used:** Test Writer
+
+### Objective
+
+Identify gaps in existing test coverage and develop a focused verification plan for the application's critical workflows.
+
+### How Code0 helped
+
+Code0 reviewed the existing integration tests, application implementation and development plan. It identified coverage gaps involving authentication and session lifecycle, competing donation transitions, role permissions, input boundaries, privacy and frontend error recovery.
+
+It proposed 16 automated and five manual test scenarios, including priorities, preconditions, steps and expected results. The plan was recorded in [p5-test-plan.md](p5-test-plan.md).
+
+### Implementation and Verification Results
+
+Code0's attempt to implement the tests was blocked by its planning and command-approval workflow. Consequently, Codex implemented and executed the tests using Code0's test plan. Testing revealed and corrected decimal impact calculation errors and stale donation details after failed actions.
+
+| Verification | Reported result |
+| --- | --- |
+| HTTP integration tests | 16 passed |
+| Browser tests | 11 passed |
+| Existing Phase 3 suite wrapper | 1 passed |
+| Total automated tests | 28 passed, 0 failed |
+| Production build | Pass |
+
+### Independent Verification
+
+- Manually completed donor, NGO and volunteer workflows using the frontend connected to MongoDB Atlas.
+- Verified creation, editing, competing claims, release, collection, acknowledgement, history and impact calculations.
+- Verified contact privacy before claiming and after cancellation.
+- Checked mobile responsiveness in Chrome device simulation and basic compatibility with Chrome and Zen Browser.
+- Verified midnight-crossing pickup times, keyboard navigation and form validation.
+
+Manual testing identified three minor usability issues: missing signed-in account identity, stale claim confirmation notifications and ambiguous historical claim timestamp labels. All three were corrected, covered by additional regression tests and manually retested successfully.
+
+### Verification Limitations
+
+- Automated execution results were reported by Codex, not Code0.
+- Exact privacy refresh latency was not independently timed.
+- Physical-device, comprehensive cross-browser and daylight-saving transition testing remain outside the MVP scope.
+
+### Outcome
+
+Code0's Test Writer helped identify meaningful coverage gaps and establish a structured, prioritised test plan. The resulting implementation and independent manual verification improved data integrity, usability and confidence in the application.
+
+Phase 5 was successfully closed. Detailed verification results are documented in [phase-5.md](phase-5.md).
+
