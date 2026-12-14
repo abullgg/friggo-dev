@@ -4,6 +4,10 @@ food+one is a small MERN application that connects people who have surplus food 
 
 I built this application as part of the Frigga Cloud Software Developer Intern assessment.
 
+**Live demo:** [food+one](https://friggo-dev.onrender.com/)
+
+The demo is hosted on Render's free tier, so the first visit after inactivity may take a little longer to load.
+
 ## Features
 
 | Role | What the user can do |

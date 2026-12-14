@@ -25,7 +25,7 @@ Build a responsive MERN application that connects surplus food donors with NGOs 
 - The donor may subsequently acknowledge collection.
 - Donation details are locked while a listing is claimed.
 - Expired donations cannot be claimed.
-- Hosting provider will be selected later.
+- Hosting was left open during planning; Render with MongoDB Atlas was selected in Phase 6.
 
 ### Food Safety Declaration
 
@@ -235,4 +235,13 @@ Once the core application is functional:
 - Review each phase before proceeding to the next.
 - Do not deploy without approval.
 
-Begin with Phase 1 — Requirements and Foundation.
+## Implementation status
+
+| Phase | Status |
+| --- | --- |
+| [1 - Requirements and foundation](docs/phase-1.md) | Completed |
+| [2 - Authentication and data models](docs/phase-2.md) | Completed |
+| [3 - Donation and claim APIs](docs/phase-3.md) | Completed |
+| [4 - Responsive frontend](docs/phase-4.md) | Completed |
+| [5 - Testing and refinement](docs/phase-5.md) | Completed |
+| [6 - Documentation and deployment](docs/phase-6.md) | Deployed; public smoke checks passed |

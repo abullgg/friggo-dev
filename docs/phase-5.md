@@ -42,7 +42,7 @@ I used Code0's Test Writer to review the existing tests and identify missing cov
 
 ### Automated test results
 
-The recorded test run on 14 December 2026 completed in 25.48 seconds using Windows, Node.js 22.22.2, MongoDB 7.0.24 and headless Chrome 158. The suite covered all 10 P0 and six P1 automated scenarios, along with three additional browser regressions.
+The recorded test run completed in 25.48 seconds using Windows, Node.js 22.22.2, MongoDB 7.0.24 and headless Chrome 158. The suite covered all 10 P0 and six P1 automated scenarios, along with three additional browser regressions.
 
 | Test group | Passed |
 | --- | ---: |
@@ -68,14 +68,14 @@ The production build also passed. Vite 6.4.6 transformed 29 modules, and the gen
 
 ### My independent manual testing
 
-On 14 December 2026, I tested the running application using React, Express and MongoDB Atlas. I used separate browser sessions for the donor, NGO and volunteer in Chrome and Zen Browser, and used Chrome device simulation for mobile testing.
+I tested the running application using React, Express and MongoDB Atlas. I used separate browser sessions for the donor, NGO and volunteer in Chrome and Zen Browser, and used Chrome device simulation for mobile testing.
 
 | ID | Scenario | What I observed | Result |
 | --- | --- | --- | --- |
 | M01 | Complete role workflows | I created and edited a donation to 14 pcs. Both recipients discovered it. The NGO claimed it, the volunteer's competing claim was rejected, and the NGO released it. The volunteer reclaimed and collected it, and I acknowledged collection as the donor. History and impact were correct. I also completed the NGO collection workflow during mobile testing. | Pass |
 | M02 | Mobile navigation and forms | I completed the mobile workflow without overlapping elements or layout problems. The details stacked vertically and the menu remained usable. | Pass |
 | M03 | Open-tab privacy refresh | When I cancelled a claimed donation as the donor, both detail pages displayed Cancelled. The claimant could no longer see the pickup address or donor's contact, while the donor retained their own address. I found a stale notification and an unclear timeline label, then verified both corrections. | Pass after refinement |
-| M04 | Date entry and keyboard accessibility | The pickup window from 14 December, 12:30 to 15 December, 00:40 displayed correctly. I verified keyboard navigation, form validation and controls. | Pass |
+| M04 | Date entry and keyboard accessibility | A pickup window crossing midnight displayed correctly. I verified keyboard navigation, form validation and controls. | Pass |
 | M05 | Production build | The build completed and generated the expected client artifacts, as recorded in the automated build check. | Pass |
 
 I also noticed that the navigation did not show which account was signed in. After adding the account name and role, I checked that the identification was clear on both desktop and mobile.
