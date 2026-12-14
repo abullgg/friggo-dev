@@ -36,7 +36,7 @@ It also identified potential improvements in DNS configuration documentation, er
 
 The MERN foundation was successfully validated through runtime verification. Code0 helped improve my understanding of the application architecture and identify potential configuration improvements.
 
-No application files were modified during this review. Configuration documentation and error-handling findings remain to be verified against the source code.
+No application files were modified during this review. The local setup and configuration decisions are documented in [Phase 1](phase-1.md).
 
 ## Activity 2 — Authentication Security Review
 
@@ -59,13 +59,6 @@ It identified two important concerns:
 
 No critical vulnerabilities were identified during the source-code review.
 
-### Independent Verification
-
-Pending manual authentication testing and verification of corrective changes.
-
-### Outcome
-
-Identified actionable security improvements while maintaining the project's MVP scope. Corrective changes are pending verification.
 ### Independent Verification
 
 Manually verified the authentication implementation using Postman and MongoDB Atlas.
@@ -115,7 +108,7 @@ Manual testing confirmed that the core authentication workflows remained functio
 - Production HTTPS behaviour was not manually tested.
 - Concurrent password hashing restrictions were verified through Codex-reported programmatic tests, not independent manual testing.
 - Rate limiting activation was manually confirmed, but the exact request threshold and Retry-After header were not independently documented.
-- Comprehensive application testing remains scheduled for Phase 5.
+- Additional automated authentication and session checks were completed in [Phase 5](phase-5.md).
 
 ## Activity 3 — Business Logic and API Review
 
@@ -137,6 +130,20 @@ Code0 reviewed the Phase 3 implementation and identified:
 It also reviewed the atomic claiming mechanism, ownership checks, expiry enforcement and private-field protection.
 
 No critical issues were identified during the source-code review.
+
+### Functions and feature mapping
+
+During the final repository review, I revisited this phase using Code0's Functions panel. After repository indexing completed, it identified four structural areas: `client`, `server`, `server/src` and `tests`.
+
+I opened the `server/src` feature map to explore how authentication, donation handling, validation, data models and integration tests relate to one another. I cross-checked the displayed relationships against the source code:
+
+| Displayed dependency | Source-code verification |
+| --- | --- |
+| `auth.js` → `session.js` | Confirmed: authentication imports session management functions |
+| `auth.js` → `password.js` | Confirmed: authentication imports password hashing and verification functions |
+| `verify-phase-3.js` → `Donation.js` | Confirmed: the integration script imports the donation model to verify stored data |
+
+The feature map was useful for exploring the implementation without relying solely on chat. Automatic feature naming failed with `spawn EINVAL`, so I continued using the structural feature names. The existing maps remained accessible.
 
 ### Corrective Actions
 
@@ -177,7 +184,7 @@ Additionally, donor registration was manually verified through Postman, returnin
 ### Verification Limitations
 
 - Independent execution of the integration suite could not be completed due to MongoDB Atlas DNS resolution issues.
-- Comprehensive manual verification of donation and claim APIs was deferred to Phase 5.
+- Comprehensive manual verification through the frontend was completed in [Phase 5](phase-5.md).
 - Successful automated test execution results are based on Codex's reported verification.
 
 ### Outcome
@@ -209,6 +216,23 @@ Code0 analysed the frontend and its interaction with the backend APIs. It identi
 - Session expiry during an action could cause users to lose their intended destination.
 
 It also identified a potential daylight-saving time ambiguity and distinguished confirmed source-code findings from issues requiring runtime verification.
+
+### Code Graph and dependency mapping
+
+During the final repository review, I opened Code0's Graph panel at file level to understand the dependencies between the React frontend and Express backend. The initial view displayed 17 nodes and 31 relationships. Enabling third-party dependencies and data collections expanded it to 31 nodes and 68 relationships, including the MongoDB `users` and `donations` collections.
+
+I cross-checked selected relationships against the actual imports:
+
+| Displayed dependency | Source-code verification |
+| --- | --- |
+| `main.jsx` → `api.js` | Confirmed |
+| `main.jsx` → `DonationForm.jsx` | Confirmed |
+| `Details.jsx` → `shared.jsx` | Confirmed |
+| `auth.js` → `password.js` | Confirmed |
+| `donations.js` → `Donation.js` | Confirmed |
+| `donations.js` → `donationInput.js` | Confirmed |
+
+The graph made it easier to identify shared components, backend dependencies and database relationships. However, the frontend and backend appeared as separate clusters, with no service-to-service edge displayed. I verified that `client/src/api.js` sends requests to `/api/v1` and that `client/vite.config.js` proxies those requests to Express. The application connection works, even though the graph did not represent it. I treated this as a limitation of the observed dependency view rather than an application defect.
 
 ### Corrective Actions
 
@@ -242,7 +266,7 @@ It also identified a potential daylight-saving time ambiguity and distinguished 
 
 - Backend integration and focused browser regression results were reported by Codex.
 - Daylight-saving ambiguity handling was deferred due to the geographical scope of the MVP.
-- Comprehensive end-to-end testing remains scheduled for Phase 5.
+- Comprehensive end-to-end testing was completed in [Phase 5](phase-5.md).
 
 ### Outcome
 
